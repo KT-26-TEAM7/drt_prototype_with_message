@@ -153,21 +153,34 @@ class CareCallBridge:
         return RuleCareResponder()
 
     def _build_sms_sender(self):
-        if (
-            bridge_settings.clawops_api_key
-            and bridge_settings.clawops_account_id
-            and bridge_settings.clawops_from_number
-        ):
-            try:
-                return notify.ClawOpsSmsSender(
-                    bridge_settings.clawops_api_key,
-                    bridge_settings.clawops_account_id,
-                    bridge_settings.clawops_from_number,
-                    log_path=bridge_settings.sms_log_path,
-                )
-            except Exception:  # clawops 패키지 미설치·키 형식 오류 등 — 기록만으로 계속 진행
-                pass
-        return notify.RecordingSmsSender(bridge_settings.sms_log_path)
+        required = (
+            ("CLAWOPS_API_KEY", bridge_settings.clawops_api_key),
+            ("CLAWOPS_ACCOUNT_ID", bridge_settings.clawops_account_id),
+            ("CLAWOPS_FROM_NUMBER", bridge_settings.clawops_from_number),
+        )
+        missing = [name for name, value in required if not value]
+        if missing:
+            for name in missing:
+                print(f"RecordingSmsSender active: missing {name}", flush=True)
+            return notify.RecordingSmsSender(bridge_settings.sms_log_path)
+
+        try:
+            sender = notify.ClawOpsSmsSender(
+                bridge_settings.clawops_api_key,
+                bridge_settings.clawops_account_id,
+                bridge_settings.clawops_from_number,
+                log_path=bridge_settings.sms_log_path,
+            )
+        except Exception as exc:  # 값이나 예외 메시지는 secret 노출 위험 때문에 기록하지 않는다.
+            print(
+                "RecordingSmsSender active: ClawOpsSmsSender initialization failed "
+                f"({type(exc).__name__})",
+                flush=True,
+            )
+            return notify.RecordingSmsSender(bridge_settings.sms_log_path)
+
+        print("ClawOpsSmsSender active", flush=True)
+        return sender
 
     # ── 통화 시작/종료 ──────────────────────────────────────────────────
 
@@ -314,18 +327,28 @@ class CareCallBridge:
             return "", []
 
         profile = self.profiles.get(session.user_id)
-        # ClawOps 웹훅으로 확인된 실제 통화 번호가 있으면 그걸 쓰고, 없으면
-        # 프로필의(데모용 고정) 번호로 폴백한다 — main_server/clawops_webhook.py.
-        elder_contact = session.elder_phone or (profile.contact if profile else "")
+        # TODO: session.elder_phone에는 calls.list().to 폴백도 섞여 있다. inbound 통화에서
+        # .to가 ClawOps 서비스 번호일 수 있으므로, 실제 필드 의미를 확인한 뒤 통화 방향별로
+        # 분리해야 한다. 이번 데모에서는 기존 통화 번호 로직의 우선순위를 유지한다.
+        elder_contact = (
+            session.elder_phone
+            or bridge_settings.demo_elder_phone
+            or (profile.contact if profile else "")
+        )
+        guardian_contact = (
+            bridge_settings.demo_guardian_phone
+            or (profile.guardian_contact if profile else "")
+        )
+        guardian_notify_consent = (
+            "confirmed" if bridge_settings.demo_guardian_notify_enabled else "not_asked"
+        )
         messages = notify.build_messages(
             reservation,
             plan,
             elder_name=(profile.name if profile else ""),
             elder_contact=elder_contact,
-            # 사용자 결정(2026-08-11): carecall_drt 스키마에 보호자 알림 동의 슬롯이
-            # 없으므로, 다시 추가되기 전까지 보호자 문자는 항상 보내지 않는다.
-            guardian_contact="",
-            guardian_notify_consent="not_asked",
+            guardian_contact=guardian_contact,
+            guardian_notify_consent=guardian_notify_consent,
         )
         sent = [message for message in messages if self.sms_sender.send(message)]
         return tracking_url, [message.role for message in sent]

@@ -26,6 +26,13 @@ def _load_env(path: Path) -> None:
 _load_env(BASE_DIR / ".env")
 
 
+def _env_bool(name: str, default: bool = False) -> bool:
+    raw = os.getenv(name)
+    if raw is None:
+        return default
+    return raw.strip().lower() in {"1", "true", "yes", "on"}
+
+
 @dataclass(slots=True)
 class Settings:
     # drt_service가 떠 있는 주소.
@@ -86,6 +93,16 @@ class Settings:
     # 통화에 쓰는 것과 같은, ClawOps 계정에 사전 등록된 발신 번호.
     clawops_from_number: str = field(
         default_factory=lambda: os.getenv("CLAWOPS_FROM_NUMBER", "").strip()
+    )
+    # 회원 DB 없이 운영하는 데모용 수신번호. 실제 값은 .env/배포 환경변수에만 둔다.
+    demo_elder_phone: str = field(
+        default_factory=lambda: os.getenv("DEMO_ELDER_PHONE", "").strip()
+    )
+    demo_guardian_phone: str = field(
+        default_factory=lambda: os.getenv("DEMO_GUARDIAN_PHONE", "").strip()
+    )
+    demo_guardian_notify_enabled: bool = field(
+        default_factory=lambda: _env_bool("DEMO_GUARDIAN_NOTIFY_ENABLED", False)
     )
     # ClawOps 웹훅(통화 상태 변경 콜백) 서명 검증용. ClawOps 대시보드 "API &
     # Webhooks"의 Webhook Signing Secret과 같은 값. 비어 있으면 서명 검증을
