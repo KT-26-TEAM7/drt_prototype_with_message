@@ -635,6 +635,31 @@ Pages + Render 배포용)**로 옮겼습니다. `mock-drt-server-main (2)`에는
 
 ---
 
+## 26.08.14 메시지 구현 완료
+현재 확인 완료:
+- DRT 예약
+- tracking URL 생성
+- ClawOpsSmsSender 활성화
+- 어르신 테스트 번호로 실제 SMS/LMS 수신
+- 보호자 알림을 활성화한 경우 어르신·보호자 동시 발송
+
+별도 확인 필요:
+- ClawOps 실제 outbound/inbound 음성 통화
+- ClawOps Agent와 MCP 도구 호출 안정성
+
+아래는 채워야 하는 사항이다. (.env 설정 변수)
+# ClawOps 문자 발송
+CLAWOPS_API_KEY=
+CLAWOPS_ACCOUNT_ID=
+CLAWOPS_FROM_NUMBER=
+
+# 데모 문자 수신번호
+DEMO_ELDER_PHONE=
+DEMO_GUARDIAN_PHONE=
+DEMO_GUARDIAN_NOTIFY_ENABLED=false
+
+## 현재의 문제 상황 : 로컬에서는 데모문자 수신번호가 지정되어 있어서 SMS 보내지나, only 배포된 서버로 테스트 시에는 main_server의 environment에 DEMO_ELDER_PHONE 등을 새로 추가해서 새로 배포해야할 가능성
+
 ## 관련 문서
 
 | 문서 | 내용 |

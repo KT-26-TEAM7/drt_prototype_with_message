@@ -11,11 +11,17 @@ from __future__ import annotations
 
 import argparse
 import json
+import os
 import sys
 import urllib.error
 import urllib.request
+from pathlib import Path
+
+from dotenv import load_dotenv
 
 DEFAULT_SERVER = "http://127.0.0.1:8002"
+PROJECT_ROOT = Path(__file__).resolve().parents[1]
+CALL_TOKEN = ""
 
 # 예전 구조에서 막히던 흐름이다. "집에 있을래" 뒤에 마음을 바꾸셔도 예약이 되어야 한다.
 SCENARIOS: dict[str, list[str]] = {
@@ -53,9 +59,12 @@ SCENARIOS: dict[str, list[str]] = {
 
 
 def post(url: str, payload: dict) -> dict:
+    headers = {"Content-Type": "application/json"}
+    if CALL_TOKEN:
+        headers["X-Call-Token"] = CALL_TOKEN
     request = urllib.request.Request(
         url, data=json.dumps(payload).encode("utf-8"),
-        headers={"Content-Type": "application/json"},
+        headers=headers,
     )
     try:
         with urllib.request.urlopen(request, timeout=60) as response:
@@ -91,6 +100,12 @@ def show(reply: dict) -> None:
 
 
 def main() -> None:
+    # Render main-server가 MAIN_SERVER_TOKEN으로 /call/*를 보호하는 경우에도
+    # 같은 스크립트를 쓸 수 있게 프로젝트 루트 .env에서 읽는다. 값은 출력하지 않는다.
+    load_dotenv(PROJECT_ROOT / ".env")
+    global CALL_TOKEN
+    CALL_TOKEN = os.getenv("MAIN_SERVER_TOKEN", "").strip()
+
     parser = argparse.ArgumentParser(description="메인 서버 통화 시연")
     parser.add_argument("--server", default=DEFAULT_SERVER)
     parser.add_argument("--user", default="elder_demo_01")
