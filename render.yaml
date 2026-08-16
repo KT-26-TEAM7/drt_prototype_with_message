@@ -13,6 +13,11 @@
 # 직접 고쳐야 한다.** (2026-08-12: mock-drt-server의 접미사를 놓쳐서 예약 문자에 실리는
 # 조회 링크가 죽어 있던 사례가 실제로 있었다 — TRACKING_BASE_URL/DRT_SERVER_BASE_URL/
 # DISPATCH_BASE_URL 세 곳 모두 확인할 것.)
+#
+# 2026-08-16: 서비스를 통째로 삭제 후 Blueprint로 재생성하면서 접미사가 또 바뀌었다
+# (main-server → main-server-chr5, mock-drt-server → mock-drt-server-op3l,
+# mcp-server → mcp-server-la6v, drt-service는 접미사 없이 그대로 배정). 아래 고정값들은
+# 이 배정을 기준으로 갱신했다 — 재생성할 때마다 이 파일 값도 같이 맞춰야 한다.
 
 services:
   # ── ③ 배차 서버 ──────────────────────────────────────────────────────────
@@ -50,8 +55,9 @@ services:
       # 실제로는 mock-drt-server-4yf1로 배정됐다(파일 상단 주석 참고). 이 값이
       # 실제 배정 주소와 다르면 예약 문자에 실리는 조회 링크가 그대로 죽는다
       # (실제로 이 문제로 문자 링크가 열리지 않던 것을 확인·수정함).
+      # 2026-08-16 재생성 후 실측: mock-drt-server-op3l로 배정됨.
       - key: TRACKING_BASE_URL
-        value: https://mock-drt-server-4yf1.onrender.com/tracking
+        value: https://mock-drt-server-op3l.onrender.com/tracking
 
   # ── ② drt_service ────────────────────────────────────────────────────────
   - type: web
@@ -66,8 +72,9 @@ services:
       - key: CORS_ORIGINS
         value: http://localhost:3000,http://127.0.0.1:3000
       # 2026-08-12 실측: 실제 배정 주소는 mock-drt-server-4yf1(파일 상단 주석 참고).
+      # 2026-08-16 재생성 후 실측: mock-drt-server-op3l로 배정됨.
       - key: DRT_SERVER_BASE_URL
-        value: https://mock-drt-server-4yf1.onrender.com
+        value: https://mock-drt-server-op3l.onrender.com
       # 비밀값: main-server의 RELAY_API_TOKEN과 반드시 같은 값으로 직접 입력
       # (생성: python -c "import secrets;print(secrets.token_urlsafe(32))")
       - key: RELAY_API_TOKEN
@@ -87,8 +94,9 @@ services:
       - key: DRT_BASE_URL
         value: https://drt-service.onrender.com
       # 2026-08-12 실측: 실제 배정 주소는 mock-drt-server-4yf1(파일 상단 주석 참고).
+      # 2026-08-16 재생성 후 실측: mock-drt-server-op3l로 배정됨.
       - key: DISPATCH_BASE_URL
-        value: https://mock-drt-server-4yf1.onrender.com
+        value: https://mock-drt-server-op3l.onrender.com
       # drt-service와 동일한 값으로 직접 입력
       - key: RELAY_API_TOKEN
         sync: false
@@ -99,6 +107,12 @@ services:
         value: https://drt-service.onrender.com
       - key: DRT_RELAY_TOKEN
         sync: false
+      # 2026-08-16 신규 — carecall_drt.DRTBackendClient의 기본 타임아웃(12초)이
+      # drt-service의 Render 무료 플랜 콜드 스타트(최대 ~1분)를 못 견뎌서, 실제
+      # 통화 데모 중 "경로 서버 연결이 원활하지 않습니다" 오류로 나타난 사례가
+      # 있었다(mcp-server의 MAIN_SERVER_TIMEOUT_S와 같은 이유).
+      - key: DRT_TIMEOUT_S
+        value: "60"
       - key: DRT_BACKEND_ENABLED
         value: "true"
       # 신규 — mcp-server가 X-Call-Token으로 보낼 값. mcp-server와 동일한 값으로 직접 입력
@@ -134,8 +148,9 @@ services:
     envVars:
       # 실제 배정 주소가 다를 수 있음(파일 상단 주석 참고) — 이 저장소 배포본은
       # 실제로 main-server-ecm1.onrender.com으로 배정됐다.
+      # 2026-08-16 재생성 후 실측: main-server-chr5로 배정됨.
       - key: MAIN_SERVER_BASE_URL
-        value: https://main-server-ecm1.onrender.com
+        value: https://main-server-chr5.onrender.com
       # main-server와 동일한 값으로 직접 입력
       - key: MAIN_SERVER_TOKEN
         sync: false
