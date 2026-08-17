@@ -47,6 +47,34 @@ def test_specific_place_requires_no_place_resolution() -> None:
     assert result.ready_for_reservation is True
 
 
+def test_now_departure_fills_time_slot() -> None:
+    analyzer = DRTAnalyzer(Settings(gemini_policy="off"))
+    state = SessionState(location=Location(37.4849, 126.9710, 15))
+
+    first = analyzer.analyze_turn(
+        "오늘 몸 괜찮아. 오늘 도서관 가고 싶은데 차 좀 불러줘.",
+        state,
+        allow_internal_gemini=False,
+    )
+    assert first.target_slot == "place_resolution_method"
+
+    second = analyzer.analyze_turn(
+        "평소 자주 가는 도서관인 사당 솔밭 도서관에 가야 하는데 차 좀 불러줘.",
+        state,
+        allow_internal_gemini=False,
+    )
+    assert "사당" in second.specific_place
+    assert second.target_slot == "time"
+
+    third = analyzer.analyze_turn("지금 출발할 거야.", state, allow_internal_gemini=False)
+    assert third.time == "지금"
+    assert third.target_slot == "pickup_location"
+
+    fourth = analyzer.analyze_turn("사당역에서 출발할 거야.", state, allow_internal_gemini=False)
+    assert fourth.pickup_location == "사당역에서 출발할 거야."
+    assert fourth.ready_for_reservation is True
+
+
 def test_social_visit_requires_exact_destination() -> None:
     analyzer = DRTAnalyzer(Settings(gemini_policy="off"))
     state = SessionState()

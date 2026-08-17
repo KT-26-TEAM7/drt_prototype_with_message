@@ -126,10 +126,12 @@ def test_end_to_end_plan_then_confirm_reservation() -> None:
     # 계속 True였다. 그래서 "고마워" 같은 인사말에도 매번 같은 경로를 다시 계획해
     # 버렸고, 답이 우연히 긍정으로 들리면 차량이 한 번 더 배차됐다. 예약 완료 후
     # 어떤 발화가 와도 더 이상 /api/plan을 다시 부르면 안 된다.
-    third = orchestrator.process_turn("끝난 걸까 고마워", state)
+    third = orchestrator.process_turn("고마워 이제 끊을게", state)
     assert calls == ["/api/plan", "/api/reservations"]  # 늘어나면 안 된다
     assert third.plan is None
     assert state.pending_plan is None
+    assert third.end_call is True
+    assert "다음에 또 연락드릴게요" in third.assistant_reply
 
 
 def test_pending_route_negative_does_not_reserve() -> None:

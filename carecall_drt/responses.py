@@ -9,11 +9,33 @@ from .schemas import DRTAnalysis, JointLLMResult, SessionState
 
 END_CALL_MARKER = "[통화종료]"
 GREETING = "안녕하세요, 어르신. 말벗 다솜이예요. 요즘 잘 지내고 계세요?"
+FAREWELL = "네, 어르신. 조심히 다녀오세요. 다음에 또 연락드릴게요."
 
 
 def check_end_call(reply: str) -> tuple[str, bool]:
     value = (reply or "").strip()
     return value.replace(END_CALL_MARKER, "").strip(), END_CALL_MARKER in value
+
+
+def is_end_call_intent(user_text: str) -> bool:
+    """규칙 기반 모드에서도 명시적인 통화 종료 표현을 놓치지 않는다."""
+    compact = re.sub(r"[\s.,!?~]+", "", (user_text or "").lower())
+    if any(negative in compact for negative in ("안끊", "끊지마", "종료하지마")):
+        return False
+    return any(
+        phrase in compact
+        for phrase in (
+            "끊을게",
+            "끊자",
+            "그만할게",
+            "통화끝",
+            "통화종료",
+            "이제됐어",
+            "다음에보자",
+            "고마워안녕",
+            "수고했어안녕",
+        )
+    )
 
 
 def _one_question(reply: str) -> str:

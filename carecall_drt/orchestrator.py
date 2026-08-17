@@ -12,7 +12,7 @@ from .backend import (
     interpret_plan,
     interpret_reservation,
 )
-from .responses import RuleCareResponder, compose_reply
+from .responses import FAREWELL, RuleCareResponder, compose_reply, is_end_call_intent
 from .schemas import DRTAnalysis, JointLLMResult, SessionState, TurnResult
 
 
@@ -116,6 +116,21 @@ class CareCallDRTOrchestrator:
         weather: str | None = None,
         speed_level: str | None = None,
     ) -> TurnResult:
+        # 예약 완료 뒤에는 남아 있는 날짜/시간/출발지 슬롯보다 종료 의도를 먼저
+        # 처리한다. 그렇지 않으면 "고마워 이제 끊을게"에도 예약 정보 문구가 다시
+        # 나와 통화가 끝나지 않는다. pending_reservation이 있다는 것은 직전 분석이
+        # 반드시 끝났다는 뜻이므로 그 결과를 그대로 유지한다.
+        if (
+            state.pending_reservation is not None
+            and state.last_analysis is not None
+            and is_end_call_intent(user_text)
+        ):
+            return TurnResult(
+                assistant_reply=FAREWELL,
+                analysis=state.last_analysis,
+                end_call=True,
+            )
+
         pending = self._pending_route_turn(user_text, state)
         if pending is not None:
             return pending

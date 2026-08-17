@@ -256,6 +256,11 @@ def extract_time(text: str) -> str | None:
     match = re.search(r"(오전|오후)?\s*\d{1,2}\s*시(?:\s*\d{1,2}\s*분|\s*반)?", text)
     if match:
         return re.sub(r"\s+", " ", match.group(0)).strip()
+    # 이 서비스는 미래 시각 예약이 아니라 즉시 배차를 수행한다. 실제 대화에서
+    # "지금 출발할 거야"라고 답하면 시간 슬롯을 다시 묻는 루프에 빠졌으므로,
+    # 즉시 출발 표현은 명시적인 시간 값으로 보존한다.
+    if has_any(text, ["지금", "바로", "당장", "곧 출발", "이제 출발"]):
+        return "지금"
     return first_match(text, ["이른 아침", "아침", "오전", "점심때", "점심", "오후", "저녁", "밤"])
 
 
@@ -408,6 +413,18 @@ _LEADING_NOISE = (
 def extract_specific_place(text: str) -> str | None:
     source = strip_speaker(text)
     suffix_pattern = "|".join(re.escape(item) for item in _SPECIFIC_SUFFIXES)
+    # "자주 가는 도서관인 사당 솔밭 도서관에"처럼 장소명 내부를 띄어
+    # 말하는 경우. 기존 정규식은 붙여 쓴 고유명사만 허용해 같은 장소를
+    # "사당솔밭도서관"이라고 해야만 인식했다.
+    described = re.search(
+        rf"(?:인|은|는)\s+([가-힣A-Za-z0-9·&\s]{{2,40}}?(?:{suffix_pattern}))"
+        rf"(?=\s*(?:에|으로|로|까지|$))",
+        source,
+    )
+    if described:
+        candidate = normalize(described.group(1))
+        if candidate not in _GENERIC_PLACES and len(candidate) >= 3:
+            return candidate
     # 한글/영문/숫자로 이루어진 실제 장소명만 잡고, 조사와 동사는 제외한다.
     matches = re.findall(rf"([가-힣A-Za-z0-9·&]{{2,24}}(?:{suffix_pattern}))", source)
     for raw in matches:
