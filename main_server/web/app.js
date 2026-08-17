@@ -24,8 +24,18 @@ function cancelProgressAnimation(){
 }
 const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
 
-async function post(path, body) {
-  const response = await fetch(path,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(body)});
+async function post(path, body, retryAuth=true) {
+  const headers={"Content-Type":"application/json"};
+  const callToken=sessionStorage.getItem("drtDemoCallToken")||"";
+  if(callToken)headers["X-Call-Token"]=callToken;
+  const response = await fetch(path,{method:"POST",headers,body:JSON.stringify(body)});
+  if(response.status===401&&retryAuth){
+    const entered=window.prompt("시연 서버의 MAIN_SERVER_TOKEN을 입력해 주세요.","");
+    if(entered?.trim()){
+      sessionStorage.setItem("drtDemoCallToken",entered.trim());
+      return post(path,body,false);
+    }
+  }
   let data=null;try{data=await response.json()}catch(_){}
   if(!response.ok){const detail=typeof data?.detail==="string"?data.detail:`요청 실패 (${response.status})`;throw new Error(detail)}
   return data;
